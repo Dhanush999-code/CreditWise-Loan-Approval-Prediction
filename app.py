@@ -2,7 +2,8 @@
 app.py - CreditWise: Loan Approval Prediction System (Streamlit front-end).
 
 Run with:  streamlit run app.py
-The app only LOADS the model saved by train_model.py; it never trains.
+The app loads the model saved by train_model.py. It only re-trains (using the same code)
+if the saved model is missing or was built with a different scikit-learn version.
 """
 import html as html_lib
 import re
@@ -13,7 +14,6 @@ import pandas as pd
 import sklearn
 import streamlit as st
 
-import train_model
 from ml_utils import CATEGORICAL_COLS, EDUCATION_COL, NUMERIC_COLS, TARGET_COL, predict_single
 
 MODEL_PATH = Path(__file__).resolve().parent / "creditwise_model.pkl"
@@ -211,8 +211,11 @@ def load_artifact():
             artifact = joblib.load(MODEL_PATH)
         except Exception:
             artifact = None
-    if artifact is None or artifact.get("sklearn_version") != sklearn.__version__:
-        artifact = train_model.main()
+    if not isinstance(artifact, dict) or artifact.get("sklearn_version") != sklearn.__version__:
+        import train_model  # imported only when a rebuild is needed
+        result = train_model.main()  # trains + saves creditwise_model.pkl
+        # newer train_model.py returns the model; older versions only save it to disk
+        artifact = result if isinstance(result, dict) else joblib.load(MODEL_PATH)
     return artifact
 
 

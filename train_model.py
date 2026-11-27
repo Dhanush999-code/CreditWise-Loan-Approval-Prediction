@@ -108,8 +108,12 @@ def main():
         "sklearn_version": sklearn.__version__,
         "trained_on": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
-    joblib.dump(artifact, MODEL_PATH)
-    print(f"\nSaved model to {MODEL_PATH.name}")
+    try:
+        joblib.dump(artifact, MODEL_PATH)
+        print(f"\nSaved model to {MODEL_PATH.name}")
+    except OSError as exc:  # e.g. read-only hosting folder: the app can still use the in-memory model
+        print(f"\nCould not save {MODEL_PATH.name} ({exc}); returning the model in memory only.")
+    return artifact
 
 
 if __name__ == "__main__":

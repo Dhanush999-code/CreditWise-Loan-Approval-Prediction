@@ -10,8 +10,10 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import sklearn
 import streamlit as st
 
+import train_model
 from ml_utils import CATEGORICAL_COLS, EDUCATION_COL, NUMERIC_COLS, TARGET_COL, predict_single
 
 MODEL_PATH = Path(__file__).resolve().parent / "creditwise_model.pkl"
@@ -195,20 +197,31 @@ st.session_state.setdefault("logged_in", False)
 st.session_state.setdefault("user_email", "")
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_resource(show_spinner="Preparing the model for this environment (one-time, a few seconds)...")
 def load_artifact():
-    return joblib.load(MODEL_PATH)
+    """
+    Load the saved model. If it is missing, unreadable, or was built with a different
+    scikit-learn version than the one installed here (a common cause of errors such as
+    "'SimpleImputer' object has no attribute '_fill_dtype'"), rebuild it from the CSV
+    using the same train_model.py code. The preprocessing and Gaussian NB model are identical.
+    """
+    artifact = None
+    if MODEL_PATH.exists():
+        try:
+            artifact = joblib.load(MODEL_PATH)
+        except Exception:
+            artifact = None
+    if artifact is None or artifact.get("sklearn_version") != sklearn.__version__:
+        artifact = train_model.main()
+    return artifact
 
 
 def get_artifact_or_stop():
-    if not MODEL_PATH.exists():
-        notice("err", "Trained model not found. Please run <code>python train_model.py</code> first, then refresh this page.")
-        st.stop()
     try:
         return load_artifact()
-    except Exception as exc:  # e.g. scikit-learn version mismatch
-        notice("err", "The saved model could not be loaded. Re-create it on this computer with "
-                      "<code>python train_model.py</code>, then refresh.")
+    except Exception as exc:
+        notice("err", "The model could not be loaded or rebuilt. Make sure "
+                      "<code>loan_approval_data.csv</code> is in the project folder, then refresh.")
         st.caption(f"Technical details: {exc}")
         st.stop()
 
